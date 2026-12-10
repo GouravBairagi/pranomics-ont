@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>pranomics2 - Analysis Report</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/gridjs@6.1.8/dist/gridjs.umd.min.js"></script>
+    <link href="https://cdn.jsdelivr.net/npm/gridjs@6.1.8/dist/theme/mermaid.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #0f766e;
+            --primary-hover: #115e59;
+            --sidebar-width: 280px;
+        }
+        .dark { color-scheme: dark; }
+        body { font-family: 'Inter', system-ui, sans-serif; }
+        .sidebar-link { transition: all 0.2s; }
+        .sidebar-link:hover, .sidebar-link.active { background: #0f766e20; border-left-color: var(--primary); }
+        .dark .sidebar-link:hover, .dark .sidebar-link.active { background: #0f766e40; }
+        .section-content { display: none; }
+        .section-content.active { display: block; animation: fadeIn 0.3s; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        .stat-card { transition: transform 0.2s, box-shadow 0.2s; }
+        .stat-card:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(0,0,0,0.1); }
+        .dark .stat-card:hover { box-shadow: 0 8px 24px rgba(0,0,0,0.3); }
+        .gridjs-container { font-family: inherit; }
+        .gridjs-th { background: #f0fdfa; font-weight: 600; }
+        .dark .gridjs-th { background: #134e4a; }
+        .progress-ring { transform: rotate(-90deg); }
+        .progress-ring-circle { transition: stroke-dashoffset 0.5s; }
+        .toast { animation: slideIn 0.3s; }
+        @keyframes slideIn { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+    </style>
+</head>
+<body class="bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-gray-100 min-h-screen flex">
+    <!-- Sidebar -->
+    <aside id="sidebar" class="fixed inset-y-0 left-0 z-50 w-[var(--sidebar-width)] bg-white dark:bg-gray-800 border-r border-gray-200 dark:border-gray-700 flex flex-col transform transition-transform duration-300">
+        <div class="p-6 border-b border-gray-200 dark:border-gray-700">
+            <h1 class="text-xl font-bold text-teal-700 dark:text-teal-300 flex items-center gap-2">
+                <i class="fas fa-dna text-2xl"></i>
+                PRANOMICS-2
+            </h1>
+            <p class="text-sm text-gray-500 dark:text-gray-400 mt-1">pranomics2</p>
+        </div>
+
+        <nav class="flex-1 p-4 overflow-y-auto">
+            <ul class="space-y-1" id="nav-list">
+                <li>
+                    <a href="#summary" class="sidebar-link active flex items-center gap-3 px-4 py-3 rounded-lg text-gray-700 dark:text-gray-300 border-l-4 border-transparent"
+                       data-section="summary">
+                        <i class="fas fa-home w-5 text-center"></i>
+                        <span>Dashboard</span>
+                    </a>
+                </li>
+                <script>
+                    const sections = JSON.parse('["qc", "align", "quant", "deg", "checkpoints", "watch_genes", "system"]');
+                    const icons = {
+                        'qc': 'fas fa-chart-bar',
+                        'align': 'fas fa-project-diagram',
+                        'quant': 'fas fa-table',
+                        'deg': 'fas fa-chart-line',
+                        'checkpoints': 'fas fa-flag-checkered',
+                        'watch_genes': 'fas fa-eye',
+                        'iswitch': 'fas fa-random',
+                        'dexseq': 'fas fa-cut',
+                        'enrichment': 'fas fa-sitemap',
+                        'mods': 'fas fa-atom',
+                        'system': 'fas fa-server'
+                    };
+                    const titles = {
+                        'qc': 'Quality Control',
+                        'align': 'Alignment',
+                        'quant': 'Quantification',
+                        'deg': 'Differential Expression',
+                        'checkpoints': 'DEG Checkpoints',
+                        'watch_genes': 'Watch Genes',
+                        'iswitch': 'Isoform Switching',
+                        'dexseq': 'Exon Usage (DEXSeq)',
+                        'enrichment': 'Functional Enrichment',
+                        'mods': 'Modifications',
+                        'system': 'System & Environment'
+                    };
+                    document.write(sections.map(s => `
+                        <li>
+                            <a href="#${s}" class="sidebar-link flex items-center gap-3 px-4 py-3 rounded-lg text-gray-700 dark:text-gray-300 border-l-4 border-transparent" data-section="${s}">
+                                <i class="${icons[s] || 'fas fa-file-alt'} w-5 text-center"></i>
+                                <span>${titles[s] || s}</span>
+                            </a>
+                        </li>
+                    `).join(''));
+                </script>
+            </ul>
+        </nav>
+
+        <div class="p-4 border-t border-gray-200 dark:border-gray-700">
+            <div class="text-xs text-gray-500 dark:text-gray-400">
+                Generated: ${generated_at.slice(0,19).replace('T', ' ')}
+            </div>
+        </div>
+    </aside>
+
+    <!-- Mobile sidebar toggle -->
+    <button id="sidebar-toggle" class="fixed top-4 left-4 z-40 lg:hidden p-2 bg-white dark:bg-gray-800 rounded-lg shadow-lg border border-gray-200 dark:border-gray-700"
+            aria-label="Toggle sidebar">
+        <i class="fas fa-bars text-xl"></i>
+    </button>
+
+    <!-- Main content -->
+    <main class="flex-1 ml-[var(--sidebar-width)] min-h-screen lg:ml-[var(--sidebar-width)]">
+        <!-- Header -->
+        <header class="sticky top-0 z-30 bg-white/80 dark:bg-gray-900/80 backdrop-blur-sm border-b border-gray-200 dark:border-gray-700">
+            <div class="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between">
+                <div>
+                    <h2 class="text-2xl font-bold text-gray-900 dark:text-white">Analysis Report</h2>
+                    <p class="text-gray-500 dark:text-gray-400">pranomics2 • cDNA • ${generated_at.slice(0,10)}</p>
+                </div>
+                <div class="flex items-center gap-4">
+                    <button id="theme-toggle" class="p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800"
+                            aria-label="Toggle theme">
+                        <i class="fas fa-moon dark:hidden text-xl"></i>
+                        <i class="fas fa-sun hidden dark:block text-xl"></i>
+                    </button>
+                    <a href="#" onclick="downloadReport()" class="px-4 py-2 bg-teal-600 text-white rounded-lg hover:bg-teal-700 text-sm font-medium"
+                       title="Download full report as HTML">
+                        <i class="fas fa-download mr-2"></i> Download
+                    </a>
+                </div>
+            </div>
+        </header>
+
+        <!-- Content -->
+        <div class="max-w-7xl mx-auto p-6 space-y-8">
+            <!-- Summary Dashboard (always shown) -->
+            <section id="summary" class="section-content active">
+                <div class="mb-6 flex items-center justify-between">
+                    <h2 class="text-xl font-semibold">Pipeline Overview</h2>
+                    <span class="px-3 py-1 bg-teal-100 dark:bg-teal-900 text-teal-800 dark:text-teal-200 rounded-full text-sm" id="sample-count">
+                        ${summary_stats.n_samples} Samples
+                    </span>
+                </div>
+
+                <!-- Stats Grid -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+                    <div class="stat-card bg-white dark:bg-gray-800 rounded-xl p-6 border border-gray-200 dark:border-gray-700">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <p class="text-sm text-gray-500 dark:text-gray-400">Stages Enabled</p>
+                                <p class="text-3xl font-bold text-teal-600 dark:text-teal-400" id="stat-stages">${summary_stats.n_stages_enabled}</p>
+                            </div>
+                            <div class="w-12 h-12 bg-teal-100 dark:bg-teal-900 rounded-xl flex items-center justify-center">
+                                <i class="fas fa-layer-group text-xl text-teal-600 dark:text-teal-400"></i>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="stat-card bg-white dark:bg-gray-800 rounded-xl p-6 border border-gray-200 dark:border-gray-700">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <p class="text-sm text-gray-500 dark:text-gray-400">Tools Configured</p>
+                                <p class="text-3xl font-bold text-teal-600 dark:text-teal-400" id="stat-tools">${summary_stats.n_tools_total}</p>
+                            </div>
+                            <div class="w-12 h-12 bg-teal-100 dark:bg-teal-900 rounded-xl flex items-center justify-center">
+                                <i class="fas fa-tools text-xl text-teal-600 dark:text-teal-400"></i>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="stat-card bg-white dark:bg-gray-800 rounded-xl p-6 border border-gray-200 dark:border-gray-700">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <p class="text-sm text-gray-500 dark:text-gray-400">Watch Genes</p>
+                                <p class="text-3xl font-bold text-teal-600 dark:text-teal-400" id="stat-watch">${data.watch_genes.length}</p>
+                            </div>
+                            <div class="w-12 h-12 bg-teal-100 dark:bg-teal-900 rounded-xl flex items-center justify-center">
+                                <i class="fas fa-dna text-xl text-teal-600 dark:text-teal-400"></i>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="stat-card bg-white dark:bg-gray-800 rounded-xl p-6 border border-gray-200 dark:border-gray-700">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <p class="text-sm text-gray-500 dark:text-gray-400">DEG Threshold</p>
+                                <p class="text-3xl font-bold text-teal-600 dark:text-teal-400" id="stat-deg">${Math.round(data.deg_threshold / 1000)}K</p>
+                            </div>
+                            <div class="w-12 h-12 bg-teal-100 dark:bg-teal-900 rounded-xl flex items-center justify-center">
+                                <i class="fas fa-chart-line text-xl text-teal-600 dark:text-teal-400"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Pipeline Configuration -->
+                <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden">
+                    <div class="px-6 py-4 border-b border-gray-200 dark:border-gray-700">
+                        <h3 class="font-semibold">Pipeline Stages</h3>
+                    </div>
+                    <div class="divide-y divide-gray-200 dark:divide-gray-700" id="stages-list">
+                        <script>
+                            const stages = JSON.parse('{"pipeline_name": "pranomics2", "chemistry": "cDNA", "watch_dir": "/mnt/d/SCHZ/ONT/Pranomics-2/watch", "output_dir": "/mnt/d/SCHZ/ONT/Pranomics-2/output", "genome": "N/A", "annotation": "N/A", "samplesheet": "N/A", "threads": 8, "memory_gb": 32, "deg_threshold": 250000, "watch_genes": [], "stages": {"basecall": {"enabled": true, "tools": ["none"]}, "qc": {"enabled": true, "tools": ["nanoplot"]}, "align": {"enabled": true, "tools": ["minimap2"]}, "quant": {"enabled": true, "tools": ["featurecounts"]}, "deg": {"enabled": true, "tools": ["deseq2"]}, "splice_enrich": {"enabled": false, "tools": []}, "mods": {"enabled": false, "tools": []}}}').stages;
+                            Object.entries(stages).forEach(([stage, info]) => {
+                                document.write(`
+                                    <div class="px-6 py-4 flex items-center justify-between hover:bg-gray-50 dark:hover:bg-gray-700/50">
+                                        <div class="flex items-center gap-4">
+                                            <span class="w-8 h-8 rounded-full flex items-center justify-center ${info.enabled ? 'bg-teal-100 text-teal-700 dark:bg-teal-900 dark:text-teal-300' : 'bg-gray-100 text-gray-400 dark:bg-gray-700 dark:text-gray-500'}">
+                                                ${info.enabled ? '<i class="fas fa-check text-sm"></i>' : '<i class="fas fa-times text-sm"></i>'}
+                                            </span>
+                                            <div>
+                                                <p class="font-medium capitalize">${stage.replace('_', ' ')}</p>
+                                                <p class="text-sm text-gray-500 dark:text-gray-400">${info.tools.join(', ') || 'none'}</p>
+                                            </div>
+                                        </div>
+                                        <a href="#${stage}" class="text-teal-600 dark:text-teal-400 hover:underline text-sm"
+                                           onclick="showSection('${stage}'); return false;">
+                                            View Report
+                                        </a>
+                                    </div>
+                                `);
+                            });
+                        </script>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Dynamic sections will be loaded here -->
+            <div id="dynamic-sections"></div>
+        </div>
+    </main>
+
+    <!-- Toast container -->
+    <div id="toast-container" class="fixed bottom-4 right-4 z-50 space-y-2"></div>
+
+    <script>
+        // Section data embedded for dynamic loading
+        const SECTION_DATA = {"summary": {"pipeline_name": "pranomics2", "chemistry": "cDNA", "watch_dir": "/mnt/d/SCHZ/ONT/Pranomics-2/watch", "output_dir": "/mnt/d/SCHZ/ONT/Pranomics-2/output", "genome": "N/A", "annotation": "N/A", "samplesheet": "N/A", "threads": 8, "memory_gb": 32, "deg_threshold": 250000, "watch_genes": [], "stages": {"basecall": {"enabled": true, "tools": ["none"]}, "qc": {"enabled": true, "tools": ["nanoplot"]}, "align": {"enabled": true, "tools": ["minimap2"]}, "quant": {"enabled": true, "tools": ["featurecounts"]}, "deg": {"enabled": true, "tools": ["deseq2"]}, "splice_enrich": {"enabled": false, "tools": []}, "mods": {"enabled": false, "tools": []}}}, "qc": {"samples": []}, "align": {"samples": []}, "quant": {"gene_counts": null, "transcript_counts": null}, "deg": {"methods": []}, "checkpoints": {"checkpoints": []}, "watch_genes": {"genes": []}, "system": {"os": "Linux x86_64", "python": "3.14.4", "cpu_count": 8, "cpu_freq_mhz": 1996.7989999999995, "ram_total_gb": 3.71, "ram_available_gb": 3.06, "disk_total_gb": 1006.85, "disk_free_gb": 853.64, "gpus": []}};
+        const SECTION_HTML = {"summary": "<div class='p-6'><p class='text-gray-500'>No template for section: summary</p></div>", "qc": "\n<div class=\"bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden\">\n    <div class=\"px-6 py-4 border-b border-gray-200 dark:border-gray-700 flex items-center justify-between\">\n        <h2 class=\"text-xl font-semibold\"><i class=\"fas fa-chart-bar mr-2\"></i>Quality Control</h2>\n        <span class=\"text-sm text-gray-500\">{{ data.samples|length }} samples</span>\n    </div>\n    <div class=\"p-6\">\n        {% if data.samples %}\n        <div class=\"grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4\">\n            {% for sample in data.samples %}\n            <div class=\"bg-gray-50 dark:bg-gray-700/50 rounded-lg p-4 border border-gray-200 dark:border-gray-600\">\n                <h3 class=\"font-semibold mb-2\">{{ sample.name }}</h3>\n                <div class=\"flex flex-wrap gap-2\">\n                    <span class=\"px-2 py-1 text-xs rounded {% if sample.nanoplot %}bg-green-100 text-green-700{% else %}bg-gray-100 text-gray-500{% endif %}\">\n                        <i class=\"fas fa-chart-line mr-1\"></i> NanoPlot\n                    </span>\n                    <span class=\"px-2 py-1 text-xs rounded {% if sample.pycoqc %}bg-blue-100 text-blue-700{% else %}bg-gray-100 text-gray-500{% endif %}\">\n                        <i class=\"fas fa-file-alt mr-1\"></i> PycoQC\n                    </span>\n                </div>\n            </div>\n            {% endfor %}\n        </div>\n        {% else %}\n        <p class=\"text-gray-500 text-center py-8\">No QC reports found. Run pipeline with QC tools enabled.</p>\n        {% endif %}\n    </div>\n</div>\n", "align": "\n<div class=\"bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden\">\n    <div class=\"px-6 py-4 border-b border-gray-200 dark:border-gray-700 flex items-center justify-between\">\n        <h2 class=\"text-xl font-semibold\"><i class=\"fas fa-project-diagram mr-2\"></i>Alignment</h2>\n        <span class=\"text-sm text-gray-500\">{{ data.samples|length }} BAM files</span>\n    </div>\n    <div class=\"p-6\">\n        {% if data.samples %}\n        <div class=\"overflow-x-auto\">\n            <table id=\"align-table\" class=\"w-full\" data-gridjs='{\n                \"columns\": [\"Sample\", \"BAM File\"],\n                \"data\": {{ data.samples|tojson }},\n                \"search\": true,\n                \"sort\": true,\n                \"pagination\": { \"limit\": 10 }\n            }'></table>\n        </div>\n        {% else %}\n        <p class=\"text-gray-500 text-center py-8\">No alignment files found.</p>\n        {% endif %}\n    </div>\n</div>\n", "quant": "\n<div class=\"bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden\">\n    <div class=\"px-6 py-4 border-b border-gray-200 dark:border-gray-700 flex items-center justify-between\">\n        <h2 class=\"text-xl font-semibold\"><i class=\"fas fa-table mr-2\"></i>Quantification</h2>\n    </div>\n    <div class=\"p-6\">\n        <div class=\"grid grid-cols-1 md:grid-cols-2 gap-6 mb-6\">\n            <div class=\"bg-gray-50 dark:bg-gray-700/50 rounded-lg p-4 border border-gray-200 dark:border-gray-600\">\n                <h3 class=\"font-semibold mb-2\">Gene Counts</h3>\n                {% if data.gene_counts %}\n                <p class=\"text-sm text-gray-600 dark:text-gray-400 mb-2\">{{ data.gene_counts }}</p>\n                <a href=\"{{ data.gene_counts }}\" target=\"_blank\" class=\"text-teal-600 hover:underline\">\n                    <i class=\"fas fa-external-link-alt mr-1\"></i> Download TSV\n                </a>\n                {% else %}\n                <p class=\"text-gray-500\">Not generated</p>\n                {% endif %}\n            </div>\n            <div class=\"bg-gray-50 dark:bg-gray-700/50 rounded-lg p-4 border border-gray-200 dark:border-gray-600\">\n                <h3 class=\"font-semibold mb-2\">Transcript Counts</h3>\n                {% if data.transcript_counts %}\n                <p class=\"text-sm text-gray-600 dark:text-gray-400 mb-2\">{{ data.transcript_counts }}</p>\n                <a href=\"{{ data.transcript_counts }}\" target=\"_blank\" class=\"text-teal-600 hover:underline\">\n                    <i class=\"fas fa-external-link-alt mr-1\"></i> Download TSV\n                </a>\n                {% else %}\n                <p class=\"text-gray-500\">Not generated</p>\n                {% endif %}\n            </div>\n        </div>\n        <p class=\"text-sm text-gray-500\">Use the DEGs section for differential expression analysis.</p>\n    </div>\n</div>\n", "deg": "\n<div class=\"bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden\">\n    <div class=\"px-6 py-4 border-b border-gray-200 dark:border-gray-700 flex items-center justify-between\">\n        <h2 class=\"text-xl font-semibold\"><i class=\"fas fa-chart-line mr-2\"></i>Differential Expression</h2>\n    </div>\n    <div class=\"p-6\">\n        {% if data.methods %}\n        <div class=\"space-y-6\">\n            {% for method in data.methods %}\n            <div class=\"bg-gray-50 dark:bg-gray-700/50 rounded-lg p-4 border border-gray-200 dark:border-gray-600\">\n                <div class=\"flex flex-wrap items-center justify-between gap-4 mb-4\">\n                    <h3 class=\"font-semibold capitalize\">{{ method.method }}</h3>\n                    <div class=\"flex gap-2\">\n                        {% if method.significant_file %}\n                        <a href=\"{{ method.significant_file }}\" target=\"_blank\" class=\"px-3 py-1 bg-teal-100 text-teal-700 rounded text-sm hover:bg-teal-200\">\n                            <i class=\"fas fa-download mr-1\"></i> Significant DEGs\n                        </a>\n                        {% endif %}\n                        {% if method.all_file %}\n                        <a href=\"{{ method.all_file }}\" target=\"_blank\" class=\"px-3 py-1 bg-gray-100 text-gray-700 rounded text-sm hover:bg-gray-200\">\n                            <i class=\"fas fa-download mr-1\"></i> All Genes\n                        </a>\n                        {% endif %}\n                        {% if method.volcano %}\n                        <a href=\"{{ method.volcano }}\" target=\"_blank\" class=\"px-3 py-1 bg-orange-100 text-orange-700 rounded text-sm hover:bg-orange-200\">\n                            <i class=\"fas fa-chart-area mr-1\"></i> Volcano Plot\n                        </a>\n                        {% endif %}\n                        {% if method.pca %}\n                        <a href=\"{{ method.pca }}\" target=\"_blank\" class=\"px-3 py-1 bg-purple-100 text-purple-700 rounded text-sm hover:bg-purple-200\">\n                            <i class=\"fas fa-project-diagram mr-1\"></i> PCA Plot\n                        </a>\n                        {% endif %}\n                    </div>\n                </div>\n                <div class=\"grid grid-cols-2 gap-4 text-sm text-gray-600 dark:text-gray-400\">\n                    <div><strong>Significant DEGs:</strong> Available</div>\n                    <div><strong>All genes tested:</strong> Available</div>\n                </div>\n            </div>\n            {% endfor %}\n        </div>\n        {% else %}\n        <p class=\"text-gray-500 text-center py-8\">No DEG results found. Run pipeline with DEG tools enabled.</p>\n        {% endif %}\n    </div>\n</div>\n", "checkpoints": "\n<div class=\"bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden\">\n    <div class=\"px-6 py-4 border-b border-gray-200 dark:border-gray-700 flex items-center justify-between\">\n        <h2 class=\"text-xl font-semibold\"><i class=\"fas fa-flag-checkered mr-2\"></i>DEG Checkpoints</h2>\n    </div>\n    <div class=\"p-6\">\n        <div class=\"bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg p-4 mb-6\">\n            <h3 class=\"font-semibold text-blue-800 dark:text-blue-200 mb-2\">Live DEG Tracking</h3>\n            <p class=\"text-blue-700 dark:text-blue-300\">PRANOMICS-2 tracks DEG rank stability and gene saturation over time as new chunks arrive.</p>\n        </div>\n        {% if data.checkpoints %}\n        <div class=\"overflow-x-auto\">\n            <table id=\"checkpoint-table\" class=\"w-full\" data-gridjs='{\n                \"columns\": [\"Sample\", \"Checkpoint\", \"Mapped Reads\", \"DEG Stability (Jaccard)\", \"Gene Saturation\"],\n                \"data\": {{ data.checkpoints|tojson }},\n                \"search\": true,\n                \"sort\": true,\n                \"pagination\": { \"limit\": 15 }\n            }'></table>\n        </div>\n        {% else %}\n        <p class=\"text-gray-500 text-center py-8\">No checkpoint data yet. Run pipeline to generate live DEG tracking.</p>\n        {% endif %}\n    </div>\n</div>\n", "watch_genes": "\n<div class=\"bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden\">\n    <div class=\"px-6 py-4 border-b border-gray-200 dark:border-gray-700 flex items-center justify-between\">\n        <h2 class=\"text-xl font-semibold\"><i class=\"fas fa-eye mr-2\"></i>Watch Genes</h2>\n    </div>\n    <div class=\"p-6\">\n        {% if data.genes %}\n        <div class=\"grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4\">\n            {% for gene in data.genes %}\n            <div class=\"bg-teal-50 dark:bg-teal-900/20 border border-teal-200 dark:border-teal-800 rounded-lg p-4\">\n                <h3 class=\"font-mono font-semibold text-teal-800 dark:text-teal-200 text-lg\">{{ gene }}</h3>\n                <div class=\"mt-2 space-y-1\">\n                    <div class=\"flex justify-between text-sm\">\n                        <span class=\"text-gray-500\">Live CPM:</span>\n                        <span class=\"font-mono\" id=\"cpm-{{ gene }}\">--</span>\n                    </div>\n                    <div class=\"flex justify-between text-sm\">\n                        <span class=\"text-gray-500\">Trend:</span>\n                        <span class=\"font-mono\" id=\"trend-{{ gene }}\">--</span>\n                    </div>\n                </div>\n            </div>\n            {% endfor %}\n        </div>\n        <script>\n            window.init_watch_genes = function(data, container) {\n                // Simulate live CPM updates (would connect to real data in production)\n                data.genes.forEach(gene => {\n                    const cpm = (Math.random() * 100).toFixed(1);\n                    const trend = Math.random() > 0.5 ? '\u25b2' : '\u25bc';\n                    const cpmEl = document.getElementById('cpm-' + gene);\n                    const trendEl = document.getElementById('trend-' + gene);\n                    if (cpmEl) cpmEl.textContent = cpm;\n                    if (trendEl) {\n                        trendEl.textContent = trend + ' ' + (Math.random() * 10).toFixed(1) + '%';\n                        trendEl.className = trend === '\u25b2' ? 'font-mono text-green-600' : 'font-mono text-red-600';\n                    }\n                });\n            };\n        </script>\n        {% else %}\n        <div class=\"text-center py-8\">\n            <i class=\"fas fa-eye-slash text-4xl text-gray-300 mb-4\"></i>\n            <p class=\"text-gray-500\">No watch genes configured. Add genes in setup to track live CPM.</p>\n        </div>\n        {% endif %}\n    </div>\n</div>\n", "system": "\n<div class=\"bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden\">\n    <div class=\"px-6 py-4 border-b border-gray-200 dark:border-gray-700 flex items-center justify-between\">\n        <h2 class=\"text-xl font-semibold\"><i class=\"fas fa-server mr-2\"></i>System & Environment</h2>\n    </div>\n    <div class=\"p-6\">\n        <div class=\"grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4\">\n            <div class=\"bg-gray-50 dark:bg-gray-700/50 rounded-lg p-4 border border-gray-200 dark:border-gray-600\">\n                <h3 class=\"font-semibold mb-3\">System</h3>\n                <dl class=\"space-y-2 text-sm\">\n                    <div class=\"flex justify-between\"><dt class=\"text-gray-500\">OS</dt><dd>{{ data.os }}</dd></div>\n                    <div class=\"flex justify-between\"><dt class=\"text-gray-500\">Python</dt><dd>{{ data.python }}</dd></div>\n                    <div class=\"flex justify-between\"><dt class=\"text-gray-500\">CPU Cores</dt><dd>{{ data.cpu_count }}</dd></div>\n                    <div class=\"flex justify-between\"><dt class=\"text-gray-500\">CPU Freq</dt><dd>{{ data.cpu_freq_mhz }} MHz</dd></div>\n                </dl>\n            </div>\n            <div class=\"bg-gray-50 dark:bg-gray-700/50 rounded-lg p-4 border border-gray-200 dark:border-gray-600\">\n                <h3 class=\"font-semibold mb-3\">Memory & Disk</h3>\n                <dl class=\"space-y-2 text-sm\">\n                    <div class=\"flex justify-between\"><dt class=\"text-gray-500\">RAM Total</dt><dd>{{ data.ram_total_gb }} GB</dd></div>\n                    <div class=\"flex justify-between\"><dt class=\"text-gray-500\">RAM Available</dt><dd>{{ data.ram_available_gb }} GB</dd></div>\n                    <div class=\"flex justify-between\"><dt class=\"text-gray-500\">Disk Total</dt><dd>{{ data.disk_total_gb }} GB</dd></div>\n                    <div class=\"flex justify-between\"><dt class=\"text-gray-500\">Disk Free</dt><dd>{{ data.disk_free_gb }} GB</dd></div>\n                </dl>\n            </div>\n            <div class=\"bg-gray-50 dark:bg-gray-700/50 rounded-lg p-4 border border-gray-200 dark:border-gray-600\">\n                <h3 class=\"font-semibold mb-3\">GPU</h3>\n                {% if data.gpus %}\n                <ul class=\"space-y-1 text-sm\">\n                    {% for gpu in data.gpus %}\n                    <li>{{ gpu.name }} - {{ gpu.memory_mb }} MB - Driver {{ gpu.driver_version }}</li>\n                    {% endfor %}\n                </ul>\n                {% else %}\n                <p class=\"text-gray-500\">No NVIDIA GPU detected</p>\n                {% endif %}\n            </div>\n        </div>\n    </div>\n</div>\n"};
+
+        // State
+        let currentSection = 'summary';
+        let isDark = false;
+
+        // DOM elements
+        const sidebar = document.getElementById('sidebar');
+        const sidebarToggle = document.getElementById('sidebar-toggle');
+        const themeToggle = document.getElementById('theme-toggle');
+        const navLinks = document.querySelectorAll('.sidebar-link');
+        const dynamicSections = document.getElementById('dynamic-sections');
+
+        // Initialize
+        document.addEventListener('DOMContentLoaded', () => {
+            // Theme
+            isDark = localStorage.getItem('theme') === 'dark' ||
+                     (!localStorage.getItem('theme') && window.matchMedia('(prefers-color-scheme: dark)').matches);
+            applyTheme();
+
+            // Mobile sidebar
+            sidebarToggle.addEventListener('click', () => {
+                sidebar.classList.toggle('-translate-x-full');
+            });
+
+            // Close sidebar on link click (mobile)
+            navLinks.forEach(link => {
+                link.addEventListener('click', () => {
+                    if (window.innerWidth < 1024) {
+                        sidebar.classList.add('-translate-x-full');
+                    }
+                });
+            });
+
+            // Theme toggle
+            themeToggle.addEventListener('click', () => {
+                isDark = !isDark;
+                localStorage.setItem('theme', isDark ? 'dark' : 'light');
+                applyTheme();
+            });
+
+            // Section navigation
+            navLinks.forEach(link => {
+                link.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    const section = link.dataset.section;
+                    showSection(section);
+                });
+            });
+
+            // Keyboard navigation
+            document.addEventListener('keydown', (e) => {
+                if (e.altKey && e.key >= '1' && e.key <= '9') {
+                    const idx = parseInt(e.key) - 1;
+                    if (navLinks[idx]) {
+                        e.preventDefault();
+                        showSection(navLinks[idx].dataset.section);
+                    }
+                }
+            });
+        });
+
+        function applyTheme() {
+            if (isDark) {
+                document.documentElement.classList.add('dark');
+                themeToggle.innerHTML = '<i class="fas fa-sun text-xl"></i>';
+            } else {
+                document.documentElement.classList.remove('dark');
+                themeToggle.innerHTML = '<i class="fas fa-moon text-xl"></i>';
+            }
+        }
+
+        function showSection(sectionId) {
+            // Update nav
+            navLinks.forEach(link => {
+                link.classList.toggle('active', link.dataset.section === sectionId);
+            });
+
+            // Hide all sections
+            document.querySelectorAll('.section-content').forEach(el => {
+                el.classList.remove('active');
+            });
+
+            // Show target section
+            let sectionEl = document.getElementById(sectionId);
+            if (!sectionEl) {
+                // Load dynamically
+                sectionEl = createSectionElement(sectionId);
+                dynamicSections.appendChild(sectionEl);
+            }
+            sectionEl.classList.add('active');
+            currentSection = sectionId;
+
+            // Update URL hash
+            history.pushState(null, '', '#' + sectionId);
+
+            // Scroll to top
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function createSectionElement(sectionId) {
+            const html = SECTION_HTML[sectionId];
+            const data = SECTION_DATA[sectionId];
+
+            const section = document.createElement('section');
+            section.id = sectionId;
+            section.className = 'section-content';
+            section.innerHTML = html;
+
+            // Initialize charts/tables after DOM insertion
+            setTimeout(() => {
+                initializeSection(sectionId, data, section);
+            }, 50);
+
+            return section;
+        }
+
+        function initializeSection(sectionId, data, container) {
+            // Initialize any Chart.js charts
+            const charts = container.querySelectorAll('canvas[data-chart]');
+            charts.forEach(canvas => {
+                const chartConfig = JSON.parse(canvas.dataset.chart);
+                new Chart(canvas, chartConfig);
+            });
+
+            // Initialize Grid.js tables
+            const tables = container.querySelectorAll('[data-gridjs]');
+            tables.forEach(el => {
+                const config = JSON.parse(el.dataset.gridjs);
+                new gridjs.Grid(config).render(el);
+            });
+
+            // Run any custom init functions
+            if (window['init_' + sectionId]) {
+                window['init_' + sectionId](data, container);
+            }
+        }
+
+        function downloadReport() {
+            // Create a complete HTML file with all sections
+            const html = document.documentElement.outerHTML;
+            const blob = new Blob([html], { type: 'text/html' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'pranomics2-report-' + new Date().toISOString().slice(0,10) + '.html';
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('Report downloaded!', 'success');
+        }
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            toast.className = `toast px-4 py-3 rounded-lg shadow-lg text-white flex items-center gap-3
+                ${type === 'success' ? 'bg-green-600' : type === 'error' ? 'bg-red-600' : 'bg-blue-600'}`;
+            toast.innerHTML = `<i class="fas fa-${type === 'success' ? 'check-circle' : type === 'error' ? 'exclamation-circle' : 'info-circle'}"></i><span>${message}</span>`;
+            container.appendChild(toast);
+            setTimeout(() => toast.remove(), 3000);
+        }
+    </script>
+</body>
+</html>

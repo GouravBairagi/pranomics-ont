@@ -1,0 +1,169 @@
+Screen {
+  background: $surface;
+}
+
+#header {
+  height: 3;
+  background: $primary;
+  color: $text;
+  padding: 0 1;
+}
+
+#header Label {
+  color: $text;
+}
+
+#tabs {
+  height: 1;
+  background: $surface;
+  border-bottom: solid $primary;
+}
+
+#tabs Button {
+  background: $surface;
+  color: $text;
+  border: none;
+  margin: 0 1;
+}
+
+#tabs Button.-active {
+  background: $primary;
+  color: $text;
+  text-style: bold;
+}
+
+#main {
+  layout: vertical;
+}
+
+#dashboard {
+  layout: vertical;
+}
+
+#dashboard-top {
+  height: 12;
+  layout: horizontal;
+}
+
+#dashboard-left {
+  width: 50%;
+  border-right: solid $primary;
+  padding: 1;
+}
+
+#dashboard-right {
+  width: 50%;
+  padding: 1;
+}
+
+#stage-progress {
+  height: 1fr;
+  border: solid $primary;
+  padding: 1;
+  overflow-y: auto;
+}
+
+#sample-table {
+  height: 1fr;
+  border: solid $primary;
+  padding: 1;
+  overflow-y: auto;
+}
+
+#deg-summary {
+  height: 1fr;
+  border: solid $primary;
+  padding: 1;
+  overflow-y: auto;
+}
+
+#log-panel {
+  height: 10;
+  border: solid $primary;
+  padding: 1;
+  background: $surface-darken-1;
+}
+
+#setup-screen {
+  layout: vertical;
+  padding: 1;
+}
+
+#setup-title {
+  text-style: bold;
+  color: $primary;
+  margin-bottom: 1;
+}
+
+#stage-setup {
+  height: 1fr;
+  border: solid $primary;
+  padding: 1;
+  overflow-y: auto;
+}
+
+#stage-setup Label {
+  margin-top: 1;
+  text-style: bold;
+}
+
+#stage-setup Checkbox {
+  margin-left: 2;
+}
+
+#install-progress {
+  height: 5;
+  border: solid $primary;
+  padding: 1;
+  margin-top: 1;
+}
+
+#deg-screen {
+  layout: vertical;
+  padding: 1;
+}
+
+#deg-table {
+  height: 1fr;
+  border: solid $primary;
+  padding: 1;
+  overflow-y: auto;
+}
+
+#deg-controls {
+  height: 3;
+  layout: horizontal;
+  margin-top: 1;
+}
+
+#deg-controls Button {
+  margin-right: 1;
+}
+
+DataTable {
+  background: $surface;
+}
+
+DataTable > .datatable--header {
+  background: $primary;
+  color: $text;
+  text-style: bold;
+}
+
+DataTable > .datatable--cursor {
+  background: $primary;
+  color: $text;
+}
+
+RichLog {
+  background: $surface-darken-1;
+  color: $text;
+}
+
+ProgressBar {
+  width: 100%;
+}
+
+Input, Select {
+  width: 100%;
+}

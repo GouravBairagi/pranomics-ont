@@ -1,0 +1,25 @@
+watch_dir: /mnt/d/SCHZ/ONT/Pranomics-2/demo_run/watch
+output_dir: /mnt/d/SCHZ/ONT/Pranomics-2/demo_run/results
+genome_fa: /mnt/d/SCHZ/ONT/Pranomics-2/demo_run/ref/chr1.fa
+annotation_gtf: /mnt/d/SCHZ/ONT/Pranomics-2/demo_run/ref/genes.gtf
+samplesheet: /mnt/d/SCHZ/ONT/Pranomics-2/demo_run/samplesheet.csv
+library_chemistry: cDNA
+watch_genes:
+- MYC
+- CDKN1A
+- TP53
+- GAPDH
+deg_checkpoint_threshold: 1200
+selected_tools:
+  basecall: []
+  qc:
+  - chopper
+  align:
+  - minimap2
+  - samtools
+  quant:
+  - featureCounts
+  deg:
+  - DESeq2
+  splice_enrich: []
+  mods: []

@@ -1,0 +1,59 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pranomics-ont"
+version = "0.1.0"
+description = "ONT RNA-seq analysis pipeline - simple, automated, reproducible"
+readme = "README.md"
+requires-python = ">=3.10"
+license = {text = "MIT"}
+authors = [
+    {name = "PRANOMICS-2 Team"}
+]
+keywords = ["ont", "nanopore", "rna-seq", "transcriptomics", "bioinformatics"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Scientific/Engineering :: Bio-Informatics",
+]
+dependencies = [
+    "textual>=8.0.0",
+    "rich",
+    "typer",
+    "pyyaml",
+    "pydantic",
+    "watchdog",
+    "aiosqlite",
+    "pandas",
+    "psutil",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest",
+    "ruff",
+    "pyright",
+]
+
+[project.scripts]
+pranomics2 = "pranomics2.cli:app"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["pranomics2*"]
+
+[tool.ruff]
+target-version = "py310"
+line-length = 100
+select = ["E", "F", "I", "UP", "B", "C4", "PTH", "SIM", "T20", "ANN"]
+ignore = ["ANN101", "ANN102", "S101"]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"

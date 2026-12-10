@@ -1,0 +1,5 @@
+barcode,sample_id,condition
+barcode01,Control_Rep1,Control
+barcode02,Control_Rep2,Control
+barcode03,Treated_Rep1,Treated
+barcode04,Treated_Rep2,Treated

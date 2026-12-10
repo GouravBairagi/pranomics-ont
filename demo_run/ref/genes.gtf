@@ -1,0 +1,5 @@
+chr1	sim	exon	101	600	.	+	.	gene_id "GAPDH"; transcript_id "GAPDH.1";
+chr1	sim	exon	1001	1500	.	+	.	gene_id "ACTB"; transcript_id "ACTB.1";
+chr1	sim	exon	2001	2500	.	+	.	gene_id "MYC"; transcript_id "MYC.1";
+chr1	sim	exon	3001	3500	.	+	.	gene_id "CDKN1A"; transcript_id "CDKN1A.1";
+chr1	sim	exon	4001	4500	.	+	.	gene_id "TP53"; transcript_id "TP53.1";

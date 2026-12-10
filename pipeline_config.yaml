@@ -1,0 +1,54 @@
+name: pranomics2
+watch_dir: /mnt/d/SCHZ/ONT/Pranomics-2/watch
+output_dir: /mnt/d/SCHZ/ONT/Pranomics-2/output
+genome_fa: /mnt/d/SCHZ/ONT/Pranomics-2/ref/genome.fa
+annotation_gtf: /mnt/d/SCHZ/ONT/Pranomics-2/ref/annotation.gtf
+samplesheet: /mnt/d/SCHZ/ONT/Pranomics-2/samplesheet.csv
+library_chemistry: cDNA
+watch_genes: ["GENE1", "GENE2", "GENE3"]
+deg_checkpoint_threshold: 1000
+threads: 2
+memory_gb: 8
+stages:
+  basecall:
+    enabled: true
+    tools: ["none"]
+    env_name: null
+    conda_channels: []
+    extra_args: {}
+  qc:
+    enabled: true
+    tools: ["nanoplot"]
+    env_name: null
+    conda_channels: []
+    extra_args: {}
+  align:
+    enabled: true
+    tools: ["minimap2"]
+    env_name: null
+    conda_channels: []
+    extra_args: {}
+  quant:
+    enabled: true
+    tools: ["featurecounts"]
+    env_name: null
+    conda_channels: []
+    extra_args: {}
+  deg:
+    enabled: true
+    tools: ["deseq2"]
+    env_name: null
+    conda_channels: []
+    extra_args: {}
+  splice_enrich:
+    enabled: false
+    tools: []
+    env_name: null
+    conda_channels: []
+    extra_args: {}
+  mods:
+    enabled: false
+    tools: []
+    env_name: null
+    conda_channels: []
+    extra_args: {}
