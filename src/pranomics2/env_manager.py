@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import sys
 import tarfile
+import tempfile
 import urllib.request
 from pathlib import Path
 from typing import Any, Callable
@@ -139,6 +140,55 @@ def install_pip(env_path: Path, packages: list[str]) -> None:
     subprocess.run(pip_cmd, check=True)
 
 
+def download_binary(spec: ToolSpec, env_path: Path, progress: ProgressCallback | None = None) -> Path:
+    """Download a binary-only tool (e.g., dorado) to the environment's bin directory."""
+    if not spec.download_url or not spec.binary_name:
+        raise ValueError(f"No download URL or binary name for {spec.name}")
+
+    bin_dir = env_path / "bin"
+    bin_dir.mkdir(parents=True, exist_ok=True)
+    binary_path = bin_dir / spec.binary_name
+
+    if binary_path.exists():
+        if progress:
+            progress(f"{spec.name} already exists", 1, 1)
+        return binary_path
+
+    if progress:
+        progress(f"Downloading {spec.name}...", 0, 1)
+
+    import urllib.request
+    import tarfile
+
+    # Download to temporary file
+    import tempfile
+    with tempfile.NamedTemporaryFile(suffix=".tar.gz", delete=False) as tmp:
+        urllib.request.urlretrieve(spec.download_url, tmp.name)
+
+        # Extract the binary
+        with tarfile.open(tmp.name, "r:gz") as tar:
+            # Find the binary in the archive
+            for member in tar.getmembers():
+                if member.name.endswith(spec.binary_name) or member.name.endswith(f"/{spec.binary_name}"):
+                    tar.extract(member, bin_dir)
+                    # Move to bin_dir if extracted in subdirectory
+                    extracted = bin_dir / member.name
+                    if extracted != binary_path:
+                        shutil.move(str(extracted), str(binary_path))
+                    break
+
+    # Clean up
+    os.unlink(tmp.name)
+
+    # Make executable
+    binary_path.chmod(0o755)
+
+    if progress:
+        progress(f"Downloaded {spec.name}", 1, 1)
+
+    return binary_path
+
+
 def env_exists(env_path: Path) -> bool:
     return (env_path / "conda-meta").exists()
 
@@ -207,6 +257,7 @@ def build_stage_env(stage: str, stage_cfg: StageConfig, config: PipelineConfig, 
     channels: set[str] = set()
     packages: list[str] = []
     pip_packages: list[str] = []
+    binary_tools: list[ToolSpec] = []
 
     for tool_name in selected_tools:
         spec = stage_tools.get(tool_name)
@@ -215,13 +266,24 @@ def build_stage_env(stage: str, stage_cfg: StageConfig, config: PipelineConfig, 
         channels.update(spec.conda_channels)
         packages.extend(spec.conda_packages)
         pip_packages.extend(spec.pip_packages)
+        if spec.is_binary_download:
+            binary_tools.append(spec)
 
-    if not packages and not pip_packages:
-        return env_path
+    # Create conda env only if there are conda/pip packages
+    if packages or pip_packages:
+        create_env(env_path, sorted(channels), packages, progress)
+        if pip_packages:
+            install_pip(env_path, pip_packages)
+    else:
+        # Binary-only tools: ensure env directory exists for binary downloads
+        env_path.parent.mkdir(parents=True, exist_ok=True)
 
-    create_env(env_path, sorted(channels), packages, progress)
-    if pip_packages:
-        install_pip(env_path, pip_packages)
+    # Download binary-only tools (e.g., dorado)
+    for spec in binary_tools:
+        if spec.download_url and spec.binary_name:
+            if progress:
+                progress(f"Downloading {spec.name}...", 0, 1)
+            download_binary(spec, env_path, progress)
 
     return env_path
 

@@ -33,13 +33,13 @@ STAGE_TOOLS: dict[str, dict[str, ToolSpec]] = {
         ),
         "dorado": ToolSpec(
             name="dorado",
-            conda_channels=("bioconda", "conda-forge"),
-            conda_packages=("dorado",),
+            conda_channels=(),
+            conda_packages=(),
             binary_check="dorado",
             is_binary_download=True,
             download_url="https://cdn.oxfordnanopore.com/software/analysis/dorado-0.9.0-linux-x64.tar.gz",
             binary_name="dorado",
-            description="ONT official basecaller (binary download)",
+            description="ONT official basecaller (binary download, not in conda)",
         ),
         "pod5": ToolSpec(
             name="pod5",
