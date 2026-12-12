@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pranomics-ont"
-version = "0.1.0"
+version = "0.1.1"
 description = "ONT RNA-seq analysis pipeline - simple, automated, reproducible"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -32,6 +32,7 @@ dependencies = [
     "aiosqlite",
     "pandas",
     "psutil",
+    "jinja2",
 ]
 
 [project.optional-dependencies]
@@ -57,3 +58,15 @@ ignore = ["ANN101", "ANN102", "S101"]
 [tool.ruff.format]
 quote-style = "double"
 indent-style = "space"
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+python_files = ["test_*.py"]
+python_classes = ["Test*"]
+python_functions = ["test_*"]
+addopts = "-v --ignore=pranomics_ont-0.1.0 --ignore=build --ignore=dist"
+
+[tool.pytest-asyncio]
+mode = "auto"

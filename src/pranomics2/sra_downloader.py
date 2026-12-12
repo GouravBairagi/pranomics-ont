@@ -60,8 +60,6 @@ def download_sra(
 
     if split_files:
         cmd.append("--split-files")
-    if gzip_output:
-        cmd.append("--gzip")
     if max_size_mb:
         cmd.extend(["--max-size", str(max_size_mb)])
 
@@ -76,6 +74,11 @@ def download_sra(
     except subprocess.CalledProcessError as e:
         console.print(f"[red]Download failed: {e.stderr}[/red]")
         return []
+
+    # Compress if requested (fasterq-dump outputs uncompressed FASTQ)
+    if gzip_output:
+        for fq in output_dir.glob("*.fastq"):
+            subprocess.run(["gzip", "-f", str(fq)], check=True)
 
     # Find downloaded files
     files = list(output_dir.glob(f"{accession}*.fastq*"))
@@ -106,9 +109,11 @@ def search_sra(query: str, max_results: int = 10) -> list[dict]:
         fetch_cmd = ["efetch", "-db", "sra", "-id", ",".join(ids), "-format", "xml"]
         fetch_result = subprocess.run(fetch_cmd, capture_output=True, text=True, check=True)
 
-        # Parse results (simplified)
+        # Parse results from fetch_result.stdout
+        import xml.etree.ElementTree as ET
+        fetch_root = ET.fromstring(fetch_result.stdout)
         results = []
-        for id_elem in root.findall(".//Id"):
+        for id_elem in fetch_root.findall(".//Id"):
             results.append({
                 "accession": id_elem.text,
                 "query": query,

@@ -22,7 +22,7 @@ from pranomics2.state import StateDB
 from pranomics2.watcher import create_watcher, DirectoryWatcher
 from pranomics2.executor import ChunkExecutor, process_pending_chunks
 from pranomics2.aggregator import CountAggregator, run_r_deg_checkpoint
-from .setup_screen import SetupScreen
+from pranomics2.tui.setup_screen import SetupScreen
 
 
 @dataclass
@@ -69,7 +69,7 @@ class PRANOMICS2App(App):
         yield Footer()
 
     def _compose_dashboard(self) -> ComposeResult:
-        with Container(id="dashboard"):
+        with Container(id="dashboard-content"):
             with Horizontal(id="dashboard-top"):
                 with Vertical(id="dashboard-left"):
                     yield Label("Run Information", id="run-info-title")
@@ -98,8 +98,11 @@ class PRANOMICS2App(App):
     async def on_mount(self) -> None:
         self._init_datatables()
         if self._start_pipeline_on_mount:
-            await self._start_pipeline()
-            self._update_task = asyncio.create_task(self._periodic_update())
+            try:
+                await self._start_pipeline()
+                self._update_task = asyncio.create_task(self._periodic_update())
+            except Exception as e:
+                await self._log_message(f"Pipeline startup failed: {e}")
 
     async def on_unmount(self) -> None:
         if self._update_task:
@@ -113,24 +116,37 @@ class PRANOMICS2App(App):
         sample_table = self.query_one("#sample-datatable", DataTable)
         sample_table.add_columns("Sample", "Condition", "Barcode", "Chunks", "Done", "Mapped Reads", "Status")
         sample_table.cursor_type = "row"
+        sample_table.show_header = True
+        # Show initial empty state
+        sample_table.add_row("—", "Waiting for data...", "—", "—", "—", "—", "—")
 
         deg_table = self.query_one("#deg-datatable", DataTable)
         deg_table.add_columns("Gene ID", "baseMean", "log2FC", "p-value", "padj", "Significant")
         deg_table.cursor_type = "row"
+        deg_table.show_header = True
+        deg_table.add_row("—", "Run analysis to generate DEG results", "—", "—", "—", "—")
 
     async def _start_pipeline(self) -> None:
+        await self._log_message(f"[bold cyan]Starting PRANOMICS-2 pipeline[/bold cyan]")
+        await self._log_message(f"Watch dir: {self.config.watch_dir}")
+        await self._log_message(f"Output dir: {self.config.output_dir}")
+
         self.pipeline.state_db = StateDB(self.config.output_dir / "state.db")
         await self.pipeline.state_db.connect()
 
         self.pipeline.executor = ChunkExecutor(self.config, self.pipeline.state_db, self._log_message)
-        await self.pipeline.executor.ensure_envs()
+        try:
+            await self.pipeline.executor.ensure_envs()
+        except Exception as e:
+            await self._log_message(f"[yellow]Environment build failed: {e}[/yellow]")
 
         self.pipeline.aggregator = CountAggregator(self.config, self.pipeline.state_db, self._log_message)
 
         self.pipeline.watcher = await create_watcher(self.config, self.pipeline.state_db)
+        await self._log_message(f"[green]Watcher started — monitoring {self.config.watch_dir} for FASTQ/POD5/BAM files[/green]")
 
         self.pipeline.running = True
-        await self._log_message("Pipeline started")
+        await self._log_message("[bold green]Pipeline running[/bold green] — Press [P] to pause, [F] to force DEG, [Q] to quit")
 
     async def _stop_pipeline(self) -> None:
         self.pipeline.running = False
@@ -215,6 +231,9 @@ class PRANOMICS2App(App):
         samples = await self.pipeline.state_db.get_all_samples()
 
         table.clear()
+        if not samples:
+            table.add_row("—", "No samples detected. Add FASTQ/POD5 files to watch dir.", "—", "—", "—", "—", "—")
+            return
         for sample in samples:
             status = "Done" if sample.completed_chunks >= sample.total_chunks and sample.total_chunks > 0 else "Running"
             table.add_row(
@@ -232,19 +251,22 @@ class PRANOMICS2App(App):
         samples = await self.pipeline.state_db.get_all_samples()
 
         lines = ["[bold]DEG Watchlist & Summary[/bold]"]
-        for sample in samples:
-            if sample.total_mapped_reads > 0:
-                stability = await self.pipeline.aggregator.compute_deg_rank_stability(sample.sample_id)
-                saturation = await self.pipeline.aggregator.compute_gene_saturation(sample.sample_id)
-                lines.append(f"[cyan]{sample.sample_id}[/cyan]: {sample.total_mapped_reads:,} mapped | Stability: {stability:.2f} | Saturation: {saturation:.2f}")
+        if not samples or all(s.total_mapped_reads == 0 for s in samples):
+            lines.append("[dim]No mapped reads yet. Waiting for alignment to complete...[/dim]")
+            if self.config.watch_genes:
+                lines.append(f"\n[bold]Watch genes:[/bold] {', '.join(self.config.watch_genes)}")
+        else:
+            for sample in samples:
+                if sample.total_mapped_reads > 0:
+                    stability = await self.pipeline.aggregator.compute_deg_rank_stability(sample.sample_id)
+                    saturation = await self.pipeline.aggregator.compute_gene_saturation(sample.sample_id)
+                    lines.append(f"[cyan]{sample.sample_id}[/cyan]: {sample.total_mapped_reads:,} mapped | Stability: {stability:.2f} | Saturation: {saturation:.2f}")
 
-                watch_cpm = {}
-                if self.config.watch_genes:
-                    from .aggregator import CountAggregator
-                    agg = CountAggregator(self.config, self.pipeline.state_db)
-                    watch_cpm = await agg._compute_watch_cpm({}, sample.total_mapped_reads)
-                    for gene, cpm in watch_cpm.items():
-                        lines.append(f"  {gene}: {cpm:.2f} CPM")
+                    if self.config.watch_genes:
+                        agg = CountAggregator(self.config, self.pipeline.state_db)
+                        watch_cpm = await agg._compute_watch_cpm({}, sample.total_mapped_reads)
+                        for gene, cpm in watch_cpm.items():
+                            lines.append(f"  {gene}: {cpm:.2f} CPM")
 
         summary.update("\n".join(lines))
 
@@ -258,7 +280,7 @@ class PRANOMICS2App(App):
                 import pandas as pd
                 df = pd.read_csv(master_counts, sep="\t", index_col=0)
                 if len(df.columns) >= 2:
-                    from ...aggregator import run_r_deg_checkpoint
+                    from pranomics2.aggregator import run_r_deg_checkpoint
                     deg_file = await run_r_deg_checkpoint(
                         self.config, "merged", master_counts, self.config.samplesheet or Path("samplesheet.csv"),
                         "deseq2", self.config.output_dir / "deg_checkpoints" / "merged", self._log_message
@@ -336,7 +358,7 @@ class PRANOMICS2App(App):
             else:
                 self.pipeline.watcher.resume()
         status = "PAUSED" if self.pipeline.paused else "RESUMED"
-        self.call_from_thread(self._log_message, f"Pipeline {status}")
+        asyncio.create_task(self._log_message(f"Pipeline {status}"))
 
     def action_quit(self) -> None:
         self.exit()

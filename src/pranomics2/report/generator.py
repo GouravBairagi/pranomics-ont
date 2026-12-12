@@ -4,9 +4,9 @@ import json
 import shutil
 from datetime import datetime
 from pathlib import Path
-from string import Template
 from typing import Any
 
+from jinja2 import Environment, BaseLoader
 from .templates import MASTER_TEMPLATE, SECTION_TEMPLATES
 from ..config import PipelineConfig
 from ..state import StateDB
@@ -66,11 +66,12 @@ class ReportGenerator:
         if not template:
             return f"<div class='p-6'><p class='text-gray-500'>No template for section: {section}</p></div>"
 
-        # Convert data to JSON for embedding
-        t = Template(template)
-        return t.safe_substitute(
-            data=json.dumps(data),
-            config_json=json.dumps({
+        # Render with Jinja2
+        env = Environment(loader=BaseLoader())
+        t = env.from_string(template)
+        return t.render(
+            data=data,
+            config={
                 "name": self.config.name,
                 "chemistry": self.config.library_chemistry,
                 "watch_dir": str(self.config.watch_dir),
@@ -83,7 +84,7 @@ class ReportGenerator:
                 "deg_checkpoint_threshold": self.config.deg_checkpoint_threshold,
                 "watch_genes": self.config.watch_genes,
                 "stages": {s: {"enabled": sc.enabled, "tools": sc.tools} for s, sc in self.config.stages.items()},
-            })
+            }
         )
 
     def _generate_index(self, section_data: dict[str, Any], section_html: dict[str, str]) -> None:
@@ -157,24 +158,28 @@ class ReportGenerator:
         }
 
     def _collect_qc(self) -> dict[str, Any]:
-        qc_dir = self.config.output_dir / "qc"
+        samples_dir = self.config.output_dir / "samples"
         samples = []
-        if qc_dir.exists():
-            for sample_dir in qc_dir.iterdir():
+        if samples_dir.exists():
+            for sample_dir in samples_dir.iterdir():
                 if sample_dir.is_dir():
+                    nanoplot_dir = sample_dir / "nanoplot"
+                    pycoqc_file = sample_dir / "pycoqc.html"
                     samples.append({
                         "name": sample_dir.name,
-                        "nanoplot": (sample_dir / "nanoplot").exists(),
-                        "pycoqc": (sample_dir / "pycoqc.html").exists(),
+                        "nanoplot": nanoplot_dir.exists(),
+                        "pycoqc": pycoqc_file.exists(),
                     })
         return {"samples": samples}
 
     def _collect_align(self) -> dict[str, Any]:
-        align_dir = self.config.output_dir / "align"
+        samples_dir = self.config.output_dir / "samples"
         samples = []
-        if align_dir.exists():
-            for bam in align_dir.glob("*.bam"):
-                samples.append({"name": bam.stem, "bam": str(bam)})
+        if samples_dir.exists():
+            for sample_dir in samples_dir.iterdir():
+                if sample_dir.is_dir():
+                    for bam in sample_dir.glob("*.bam"):
+                        samples.append({"name": sample_dir.name, "bam": str(bam)})
         return {"samples": samples}
 
     def _collect_quant(self) -> dict[str, Any]:

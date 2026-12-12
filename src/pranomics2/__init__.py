@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-__version__ = "0.1.0"
+__version__ = "0.1.1"
 
 from .config import PipelineConfig, StageConfig, load_config, save_config, default_config
 from .registry import ToolSpec, get_stage_tools, get_all_tools, list_available_tools, DEFAULT_STAGE_ORDER

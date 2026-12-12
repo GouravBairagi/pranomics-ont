@@ -57,7 +57,7 @@ run_iswitch <- function(counts_mat, condition, outdir) {
       isoformCountMatrix=counts_mat,
       isoformRepExpression=NULL,
       designMatrix=data.frame(sampleID=colnames(counts_mat), condition=condition),
-      isoformExonAnnoation=NULL,
+      isoformExonAnnotation=NULL,
       isoformNtFasta=NULL,
       showProgress=FALSE
     )

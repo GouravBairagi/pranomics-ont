@@ -17,6 +17,8 @@ class PresetPipeline:
     tags: list[str] = field(default_factory=list)
     estimated_time: str = ""
     gpu_required: bool = False
+    best_for: str = ""
+    tools: list[str] = field(default_factory=list)
 
 
 PRESETS: dict[str, PresetPipeline] = {
@@ -28,6 +30,7 @@ PRESETS: dict[str, PresetPipeline] = {
         tags=["gene-level", "fast", "standard", "beginner-friendly"],
         estimated_time="30-60 min per sample",
         gpu_required=False,
+        best_for="Quick gene-level analysis, beginners, standard cDNA",
         stages={
             "basecall": StageConfig(enabled=True, tools=["none"]),
             "qc": StageConfig(enabled=True, tools=["nanoplot"]),
@@ -46,6 +49,7 @@ PRESETS: dict[str, PresetPipeline] = {
         tags=["isoform-level", "novel-discovery", "comprehensive", "publication-ready"],
         estimated_time="2-4 hours per sample",
         gpu_required=False,
+        best_for="Novel isoform discovery, publication-ready analysis",
         stages={
             "basecall": StageConfig(enabled=True, tools=["none"]),
             "qc": StageConfig(enabled=True, tools=["nanoplot", "pycoqc"]),
@@ -64,6 +68,7 @@ PRESETS: dict[str, PresetPipeline] = {
         tags=["direct-rna", "native", "modifications", "no-amplification"],
         estimated_time="1-2 hours per sample",
         gpu_required=False,
+        best_for="Direct RNA, native modifications, no amplification bias",
         stages={
             "basecall": StageConfig(enabled=True, tools=["none"]),
             "qc": StageConfig(enabled=True, tools=["nanoplot"]),
@@ -82,6 +87,7 @@ PRESETS: dict[str, PresetPipeline] = {
         tags=["modifications", "m6A", "epitranscriptomics", "signal-level"],
         estimated_time="2-3 hours per sample",
         gpu_required=False,
+        best_for="Modified base detection, m6A analysis, signal-level",
         stages={
             "basecall": StageConfig(enabled=True, tools=["dorado"]),
             "qc": StageConfig(enabled=True, tools=["nanoplot", "pycoqc"]),
@@ -100,6 +106,7 @@ PRESETS: dict[str, PresetPipeline] = {
         tags=["clinical", "diagnostic", "fast", "minimal", "reproducible"],
         estimated_time="20-40 min per sample",
         gpu_required=False,
+        best_for="Clinical diagnostics, minimal viable, fast turnaround",
         stages={
             "basecall": StageConfig(enabled=True, tools=["none"]),
             "qc": StageConfig(enabled=True, tools=["nanoplot"]),
@@ -118,6 +125,7 @@ PRESETS: dict[str, PresetPipeline] = {
         tags=["comprehensive", "all-stages", "maximum-insight", "resource-intensive"],
         estimated_time="4-8 hours per sample",
         gpu_required=True,
+        best_for="Maximum insight, resource-intensive, publication-ready",
         stages={
             "basecall": StageConfig(enabled=True, tools=["dorado"]),
             "qc": StageConfig(enabled=True, tools=["nanoplot", "pycoqc", "chopper"]),
@@ -127,6 +135,18 @@ PRESETS: dict[str, PresetPipeline] = {
             "splice_enrich": StageConfig(enabled=True, tools=["iswitch", "dexseq", "clusterprofiler"]),
             "mods": StageConfig(enabled=True, tools=["modkit"]),
         },
+    ),
+    "custom": PresetPipeline(
+        id="custom",
+        name="Custom Pipeline",
+        description="Build your own pipeline - select tools for each stage manually.",
+        chemistry="cDNA",
+        tags=["custom", "advanced", "full-control"],
+        estimated_time="Variable",
+        gpu_required=False,
+        best_for="Advanced users who want full control over tool selection",
+        stages={},
+        tools=[],
     ),
 }
 

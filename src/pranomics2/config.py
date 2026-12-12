@@ -24,10 +24,15 @@ class ContrastConfig(BaseModel):
     description: str = ""
 
 
+DEFAULT_BASE_DIR = Path.home() / "pranomics2_data"
+DEFAULT_DATA_DIR = DEFAULT_BASE_DIR / "data"
+DEFAULT_OUTPUT_DIR = DEFAULT_BASE_DIR / "output"
+DEFAULT_REF_DIR = DEFAULT_BASE_DIR / "ref"
+
 class PipelineConfig(BaseModel):
     name: str = "pranomics2"
-    watch_dir: Path = Field(default_factory=lambda: Path.cwd() / "watch")
-    output_dir: Path = Field(default_factory=lambda: Path.cwd() / "output")
+    watch_dir: Path = Field(default_factory=lambda: DEFAULT_DATA_DIR)
+    output_dir: Path = Field(default_factory=lambda: DEFAULT_OUTPUT_DIR)
     genome_fa: Path | None = None
     annotation_gtf: Path | None = None
     samplesheet: Path | None = None
@@ -73,7 +78,7 @@ def default_config() -> PipelineConfig:
     return PipelineConfig(stages=stages)
 
 
-CONFIG_DIR = Path(os.environ.get("PRAANOMICS2_CONFIG_DIR", Path.home() / ".pranomics2"))
+CONFIG_DIR = Path(os.environ.get("PRANOMICS2_CONFIG_DIR") or os.environ.get("PRAANOMICS2_CONFIG_DIR", Path.home() / ".pranomics2"))
 CONFIG_PATH = CONFIG_DIR / "pipeline_config.yaml"
 
 
@@ -86,6 +91,15 @@ def load_config(path: Path | None = None) -> PipelineConfig:
     for key in ("watch_dir", "output_dir", "genome_fa", "annotation_gtf", "samplesheet"):
         if key in data and data[key]:
             data[key] = Path(os.path.expanduser(data[key])).resolve()
+    # Auto-set reference paths if not present but files exist
+    if not data.get("genome_fa"):
+        genome_path = DEFAULT_REF_DIR / "genome.fa"
+        if genome_path.exists():
+            data["genome_fa"] = genome_path
+    if not data.get("annotation_gtf"):
+        annot_path = DEFAULT_REF_DIR / "annotation.gtf"
+        if annot_path.exists():
+            data["annotation_gtf"] = annot_path
     return PipelineConfig(**data)
 
 

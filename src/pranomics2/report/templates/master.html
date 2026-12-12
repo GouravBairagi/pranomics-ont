@@ -56,7 +56,7 @@
                     </a>
                 </li>
                 <script>
-                    const sections = JSON.parse('${sections}');
+                    const sections = ${sections};
                     const icons = {
                         'qc': 'fas fa-chart-bar',
                         'align': 'fas fa-project-diagram',
@@ -197,7 +197,7 @@
                     </div>
                     <div class="divide-y divide-gray-200 dark:divide-gray-700" id="stages-list">
                         <script>
-                            const stages = JSON.parse('${data}').stages;
+                            const stages = ${data}.stages;
                             Object.entries(stages).forEach(([stage, info]) => {
                                 document.write(`
                                     <div class="px-6 py-4 flex items-center justify-between hover:bg-gray-50 dark:hover:bg-gray-700/50">

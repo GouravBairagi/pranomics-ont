@@ -16,7 +16,7 @@ from .config import PipelineConfig, StageConfig
 from .registry import ToolSpec, get_all_tools, DEFAULT_STAGE_ORDER
 
 
-BASE_DIR = Path(os.environ.get("PRAANOMICS2_BASE_DIR", Path.home() / ".pranomics2"))
+BASE_DIR = Path(os.environ.get("PRANOMICS2_BASE_DIR") or os.environ.get("PRAANOMICS2_BASE_DIR", Path.home() / ".pranomics2"))
 ENVS_DIR = BASE_DIR / "envs"
 BIN_DIR = BASE_DIR / "bin"
 MICROMAMBA_PATH = BIN_DIR / ("micromamba.exe" if platform.system() == "Windows" else "micromamba")
@@ -109,7 +109,8 @@ def micromamba_run(env_path: Path, *args: str, check: bool = True) -> subprocess
 
 async def micromamba_run_async(env_path: Path, *args: str, check: bool = True) -> subprocess.CompletedProcess:
     loop = asyncio.get_event_loop()
-    return await loop.run_in_executor(None, micromamba_run, env_path, *args, check)
+    import functools
+    return await loop.run_in_executor(None, functools.partial(micromamba_run, env_path, *args, check=check))
 
 
 def create_env(env_path: Path, channels: list[str], packages: list[str], progress: ProgressCallback | None = None) -> None:
@@ -252,7 +253,7 @@ def build_stage_env(stage: str, stage_cfg: StageConfig, config: PipelineConfig, 
     all_tools = get_all_tools()
     stage_tools = all_tools.get(stage, {})
 
-    selected_tools = stage_cfg.tools or list(stage_tools.keys())
+    selected_tools = list(stage_cfg.tools) if stage_cfg.tools else []
 
     channels: set[str] = set()
     packages: list[str] = []
@@ -275,7 +276,7 @@ def build_stage_env(stage: str, stage_cfg: StageConfig, config: PipelineConfig, 
         if pip_packages:
             install_pip(env_path, pip_packages)
     else:
-        # Binary-only tools: ensure env directory exists for binary downloads
+        # Ensure env parent directory exists even if no packages
         env_path.parent.mkdir(parents=True, exist_ok=True)
 
     # Download binary-only tools (e.g., dorado)

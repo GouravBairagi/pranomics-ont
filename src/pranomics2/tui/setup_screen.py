@@ -125,7 +125,7 @@ class SetupScreen(Container):
         self._update_progress(10, "Building environments...")
 
         def progress_cb(msg: str, current: int, total: int):
-            pct = min(10, 90) + int((current / max(total, 1)) * 80)
+            pct = 10 + int((current / max(total, 1)) * 80)
             self._update_progress(pct, msg)
 
         try:
@@ -152,11 +152,14 @@ class SetupScreen(Container):
             stage_cfg.enabled = len(stage_cfg.tools) > 0
             self.config.stages[tc.stage] = stage_cfg
 
-        self.config.watch_dir = Path(self.query_one("#input-watch-dir", Input).value)
-        self.config.output_dir = Path(self.query_one("#input-output-dir", Input).value)
-        self.config.genome_fa = Path(self.query_one("#input-genome-fa", Input).value) or None
-        self.config.annotation_gtf = Path(self.query_one("#input-annotation-gtf", Input).value) or None
-        self.config.samplesheet = Path(self.query_one("#input-samplesheet", Input).value) or None
+        self.config.watch_dir = Path(self.query_one("#input-watch-dir", Input).value.strip())
+        self.config.output_dir = Path(self.query_one("#input-output-dir", Input).value.strip())
+        val = self.query_one("#input-genome-fa", Input).value.strip()
+        self.config.genome_fa = Path(val) if val else None
+        val = self.query_one("#input-annotation-gtf", Input).value.strip()
+        self.config.annotation_gtf = Path(val) if val else None
+        val = self.query_one("#input-samplesheet", Input).value.strip()
+        self.config.samplesheet = Path(val) if val else None
         self.config.library_chemistry = self.query_one("#select-chemistry", Select).value
         self.config.watch_genes = [g.strip() for g in self.query_one("#input-watch-genes", Input).value.split(",") if g.strip()]
         self.config.deg_checkpoint_threshold = int(self.query_one("#input-deg-threshold", Input).value or "250000")

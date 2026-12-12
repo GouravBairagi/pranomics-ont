@@ -93,6 +93,9 @@ class DirectoryWatcher:
         watch_dir = self.config.watch_dir
         watch_dir.mkdir(parents=True, exist_ok=True)
 
+        # Initial scan for existing files
+        await self._scan_existing_files()
+
         watcher_config = WatcherConfig(watch_dir=watch_dir)
 
         def on_file_ready(path: Path) -> Awaitable[None]:
@@ -114,6 +117,28 @@ class DirectoryWatcher:
 
     def resume(self) -> None:
         self._paused = False
+
+    async def _scan_existing_files(self) -> None:
+        """Scan watch directory for existing FASTQ/POD5/BAM files and add them as chunks."""
+        watch_dir = self.config.watch_dir
+        if not watch_dir.exists():
+            return
+
+        patterns = [".pod5", ".fastq.gz", ".fq.gz", ".bam"]
+        for pattern in patterns:
+            for file_path in watch_dir.rglob(f"*{pattern}"):
+                if file_path.is_file():
+                    try:
+                        rel_path = file_path.relative_to(watch_dir)
+                        parts = rel_path.parts
+                        sample_id = parts[0] if parts else "unknown"
+                        barcode = parts[1] if len(parts) > 1 else None
+                        await self.state_db.add_chunk(file_path, sample_id)
+                        sample = await self.state_db.get_sample(sample_id)
+                        if not sample:
+                            await self.state_db.add_sample(sample_id, condition="unknown", barcode=barcode, fastq_path=str(file_path))
+                    except Exception:
+                        pass  # Skip files that can't be processed
 
     @property
     def is_paused(self) -> bool:

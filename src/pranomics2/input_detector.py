@@ -13,6 +13,7 @@ from rich.panel import Panel
 from rich.columns import Columns
 from rich.align import Align
 from rich.text import Text
+from rich import box
 
 console = Console()
 
@@ -97,6 +98,16 @@ PRESETS = {
         "stages": ["All stages", "All tools"],
         "tools": ["All available tools"],
         "best_for": "Maximum insight, resource-intensive, publication-ready",
+    },
+    "custom": {
+        "name": "Custom Pipeline",
+        "description": "Build your own pipeline - select tools for each stage manually.",
+        "chemistry": "cDNA",
+        "time": "Variable",
+        "gpu": False,
+        "stages": [],
+        "tools": [],
+        "best_for": "Advanced users who want full control over tool selection",
     },
 }
 
@@ -261,13 +272,15 @@ def display_detection(detected: "DetectedInput") -> None:
     console.print(Panel.fit(
         Align.center(Text("PRANOMICS-2 Auto-Detection", style="bold cyan")),
         border_style="bright_blue",
-        padding=(1, 2)
+        padding=(1, 2),
+        box=box.SQUARE
     ))
 
     console.print(Panel(
         f"[bold]Scanning:[/bold] {detected.path}",
         border_style="dim",
-        padding=(0, 1)
+        padding=(0, 1),
+        box=box.SQUARE
     ))
 
     # Detection summary table
@@ -289,7 +302,8 @@ def display_detection(detected: "DetectedInput") -> None:
         table,
         title="[bold]Detection Summary",
         border_style="green",
-        padding=(1, 2)
+        padding=(1, 2),
+        box=box.SQUARE
     ))
 
     # Preset recommendation
@@ -308,7 +322,8 @@ def display_detection(detected: "DetectedInput") -> None:
         f"[bold]Hardware:[/bold] {gpu_str}",
         title="[bold]Recommended Pipeline",
         border_style="bright_magenta",
-        padding=(1, 2)
+        padding=(1, 2),
+        box=box.SQUARE
     ))
 
     # Warnings
@@ -318,8 +333,51 @@ def display_detection(detected: "DetectedInput") -> None:
             "\n".join(f"WARNING: {w}" for w in detected.warnings),
             title="[bold yellow]Warnings",
             border_style="yellow",
-            padding=(1, 2)
+            padding=(1, 2),
+            box=box.SQUARE
         ))
+
+
+def get_tool_recommendation(stage: str, data_type: str, chemistry: str) -> str:
+    """Get recommended tool for a stage based on data type and chemistry."""
+    recommendations = {
+        "basecall": {
+            "pod5": "dorado (required for POD5)",
+            "fastq": "none (already basecalled)",
+            "bam": "none (already aligned)",
+        },
+        "qc": {
+            "pod5": "pycoqc (for basecalling QC)",
+            "fastq": "nanoplot (general QC)",
+        },
+        "align": {
+            "pod5": "minimap2",
+            "fastq": "minimap2",
+            "bam": "skip (already aligned)",
+        },
+        "quant": {
+            "pod5": "bambu (needs basecalling first)",
+            "fastq": "featurecounts (gene) or bambu (isoform)",
+            "bam": "featurecounts (gene) or bambu (isoform)",
+        },
+        "deg": {
+            "default": "deseq2 (most robust)",
+        },
+        "splice_enrich": {
+            "default": "iswitch (isoform switching)",
+        },
+        "mods": {
+            "pod5": "modkit (requires POD5)",
+            "dRNA": "modkit or m6anet",
+        },
+    }
+
+    stage_recs = recommendations.get(stage, {})
+    if chemistry in stage_recs:
+        return stage_recs[chemistry]
+    if data_type in stage_recs:
+        return stage_recs[data_type]
+    return stage_recs.get("default", "See options below")
 
 
 def select_tools_per_stage(detected: "DetectedInput", preset: str) -> dict:
@@ -332,10 +390,12 @@ def select_tools_per_stage(detected: "DetectedInput", preset: str) -> dict:
     console.print()
     console.print(Panel(
         f"[bold]STEP 2 of 5:[/bold] Select Tools Per Stage\n\n"
-        f"Customize tools for each pipeline stage. Press Enter to use recommended tools.",
+        f"Customize tools for each pipeline stage. Press Enter for recommended tool.\n"
+        f"[dim]Stages before BAM can be skipped if input is already BAM.[/dim]",
         title="STEP 2: Tool Selection Per Stage",
         border_style="cyan",
-        padding=(1, 2)
+        padding=(1, 2),
+        box=box.SQUARE
     ))
 
     tools_config = {}
@@ -351,45 +411,172 @@ def select_tools_per_stage(detected: "DetectedInput", preset: str) -> dict:
         if not stage_enabled:
             continue
 
+        # Get recommendation
+        recommendation = get_tool_recommendation(stage, detected.data_type, detected.chemistry)
+
         console.print()
         console.print(Panel(
             f"[bold]Stage: {stage.upper()}[/bold]\n"
+            f"[dim]Recommended: {recommendation}[/dim]\n"
             f"Select tool for {stage}:",
             title=f"STAGE: {stage.upper()}",
             border_style="yellow",
-            padding=(1, 2)
+            padding=(1, 2),
+            box=box.SQUARE
         ))
 
-        # List available tools for this stage
+        # List available tools with recommendations
         tool_items = list(stage_tools.items())
+
+        # Add skip option for stages before alignment if input is BAM
+        tool_items_with_skip = list(stage_tools.items())
+        if stage in ["basecall", "qc"] and detected.data_type == "bam":
+            tool_items_with_skip.insert(0, ("skip", type('obj', (object,), {
+                'name': 'skip', 'description': 'Skip this stage (input already BAM)'
+            })()))
+
         console.print(f"\n[bold]Available tools for {stage}:[/bold]")
-        for i, (key, spec) in enumerate(tool_items, 1):
-            marker = ">>" if key in preset_info.get('tools', []) else "  "
-            console.print(f"  [{i}] {marker} {spec.name} - {spec.description}")
+        for i, (key, spec) in enumerate(tool_items_with_skip, 1):
+            rec_marker = ""
+            if key == "skip" and stage in ["basecall", "qc"] and detected.data_type == "bam":
+                rec_marker = " [RECOMMENDED - input is BAM]"
+            elif key in preset_info.get('tools', []):
+                rec_marker = " [RECOMMENDED]"
+            console.print(f"  [{i}] {spec.name}{rec_marker} - {spec.description}")
 
         console.print()
+
+        # Default to skip if input is BAM and stage is before alignment
+        default_choice = 1
+        if stage in ["basecall", "qc"] and detected.data_type == "bam":
+            default_choice = 1  # skip is first option
+
         choice = IntPrompt.ask(
-            f"Select tool for {stage} (1-{len(tool_items)})",
-            choices=[str(i) for i in range(1, len(tool_items) + 1)],
-            default=1,
+            f"Select tool for {stage} (1-{len(tool_items_with_skip)})",
+            choices=[str(i) for i in range(1, len(tool_items_with_skip) + 1)],
+            default=default_choice,
             show_choices=False
         )
 
-        selected_tool = tool_items[choice - 1][0]
+        selected_tool = tool_items_with_skip[choice - 1][0]
         tools_config[stage] = selected_tool
         console.print(f"  Selected: {selected_tool}\n")
 
     return tools_config
 
 
+def select_custom_stages(detected: "DetectedInput", config: dict) -> dict:
+    """Allow user to select which stages to enable in custom pipeline."""
+    from .registry import DEFAULT_STAGE_ORDER, get_all_tools
+
+    console.print()
+    console.print(Panel(
+        f"[bold]STEP 2 of 5:[/bold] Select Pipeline Stages\n\n"
+        f"Choose which stages to include in your custom pipeline.\n"
+        f"[dim]Stages before BAM can be skipped if input is already BAM.[/dim]",
+        title="STEP 2: Select Pipeline Stages",
+        border_style="cyan",
+        padding=(1, 2),
+        box=box.SQUARE
+    ))
+
+    all_tools = get_all_tools()
+    stages_config = {}
+    tools_config = {}
+
+    for stage in DEFAULT_STAGE_ORDER:
+        stage_tools = all_tools.get(stage, {})
+        if not stage_tools:
+            continue
+
+        # Show stage info with recommendation
+        recommendation = get_tool_recommendation(stage, detected.data_type, detected.chemistry)
+
+        console.print()
+        console.print(Panel(
+            f"[bold]Stage: {stage.upper()}[/bold]\n"
+            f"[dim]Recommended: {recommendation}[/dim]\n"
+            f"Include this stage in your pipeline?",
+            title=f"STAGE: {stage.upper()}",
+            border_style="yellow",
+            padding=(1, 2),
+            box=box.SQUARE
+        ))
+
+        # List available tools with recommendations
+        tool_items = list(all_tools.get(stage, {}).items())
+
+        # Add skip option for stages before alignment if input is BAM
+        tool_items_with_skip = list(stage_tools.items())
+        if stage in ["basecall", "qc"] and detected.data_type == "bam":
+            tool_items_with_skip.insert(0, ("skip", type('obj', (object,), {
+                'name': 'skip', 'description': 'Skip this stage (input already BAM)'
+            })()))
+
+        console.print(f"\n[bold]Available tools for {stage}:[/bold]")
+        for i, (key, spec) in enumerate(tool_items_with_skip, 1):
+            rec_marker = " [RECOMMENDED]" if key == "skip" and stage in ["basecall", "qc"] and detected.data_type == "bam" else ""
+            console.print(f"  [{i}] {spec.name}{rec_marker} - {spec.description}")
+
+        console.print()
+
+        # Default to skip if input is BAM and stage is before alignment
+        default_include = True
+        if stage in ["basecall", "qc"] and detected.data_type == "bam":
+            default_include = False
+
+        include = Confirm.ask(f"Include {stage} stage?", default=default_include)
+
+        if include:
+            stages_config[stage] = True
+
+            console.print()
+            console.print(Panel(
+                f"[bold]Select tool for {stage}:[/bold]",
+                title=f"SELECT TOOL: {stage.upper()}",
+                border_style="yellow",
+                padding=(1, 2),
+                box=box.SQUARE
+            ))
+            for i, (key, spec) in enumerate(tool_items_with_skip, 1):
+                rec_marker = " [RECOMMENDED]" if (key == "skip" and stage in ["basecall", "qc"] and detected.data_type == "bam") or \
+                                   (stage == "align" and key == "minimap2") or \
+                                   (stage == "qc" and key == "nanoplot") or \
+                                   (stage == "quant" and key == "featurecounts") or \
+                                   (stage == "deg" and key == "deseq2") or \
+                                   (stage == "splice_enrich" and key == "iswitch") or \
+                                   (stage == "mods" and key == "modkit") else ""
+                console.print(f"  [{i}] {spec.name}{rec_marker} - {spec.description}")
+
+            console.print()
+            choice = IntPrompt.ask(
+                f"Select tool for {stage} (1-{len(tool_items_with_skip)})",
+                choices=[str(i) for i in range(1, len(tool_items_with_skip) + 1)],
+                default=1,
+                show_choices=False
+            )
+
+            selected_tool = tool_items_with_skip[choice - 1][0]
+            tools_config[stage] = selected_tool
+            console.print(f"  Selected: {selected_tool}\n")
+        else:
+            stages_config[stage] = False
+            tools_config[stage] = None
+
+    config["enabled_stages"] = stages_config
+    config["tools"] = tools_config
+    return config
+
+
 def interactive_setup_from_detection(detected: "DetectedInput") -> dict:
     """Step-by-step interactive setup with numbered options."""
 
     console.print()
-    console.print(Panel.fit(
+    console.print(Panel(
         Align.center(Text("PIPELINE CONFIGURATION", style="bold white on blue")),
         border_style="blue",
-        padding=(1, 4)
+        padding=(1, 4),
+        box=box.SQUARE
     ))
 
     config = {
@@ -399,16 +586,17 @@ def interactive_setup_from_detection(detected: "DetectedInput") -> dict:
         "barcoded": detected.barcoded,
     }
 
-    # STEP 1: Pipeline Preset
+    # STEP 1: Pipeline Preset (includes Custom Pipeline with per-stage tools)
     console.print()
     console.print(Panel(
-        f"[bold]STEP 1 of 5:[/bold] Select Analysis Pipeline\n\n"
+        f"[bold]STEP 1 of 4:[/bold] Select Analysis Pipeline\n\n"
         f"Recommended: [bold]{PRESETS[detected.suggested_preset]['name']}[/bold]\n"
         f"{PRESETS[detected.suggested_preset]['description']}\n\n"
         f"[dim]Reason: {detected.preset_reason}[/dim]",
         title="STEP 1: Select Pipeline",
         border_style="cyan",
-        padding=(1, 2)
+        padding=(1, 2),
+        box=box.SQUARE
     ))
 
     console.print("\n[bold]Available Pipelines:[/bold]\n")
@@ -422,8 +610,8 @@ def interactive_setup_from_detection(detected: "DetectedInput") -> dict:
 
     console.print()
     choice = IntPrompt.ask(
-        "Enter number (1-6)",
-        choices=[str(i) for i in range(1, 7)],
+        "Enter number (1-7)",
+        choices=[str(i) for i in range(1, 8)],
         default=1,
         show_choices=False
     )
@@ -432,20 +620,26 @@ def interactive_setup_from_detection(detected: "DetectedInput") -> dict:
     config["preset"] = preset_keys[choice - 1]
     console.print(f"  Selected: {PRESETS[config['preset']]['name']}\n")
 
-    # STEP 2: Per-Stage Tool Selection
-    console.print()
-    config["tools"] = select_tools_per_stage(detected, config["preset"])
+    # Handle custom pipeline - if custom selected, do per-stage tool selection
+    if config["preset"] == "custom":
+        config["tools"] = select_tools_per_stage(detected, "custom")
+        # For custom, let user also choose which stages to enable
+        config = select_custom_stages(detected, config)
+    else:
+        # For presets, use their predefined tools (no separate step needed)
+        pass
 
-    # STEP 3: Library Chemistry
+    # STEP 2: Library Chemistry
     console.print()
     console.print(Panel(
-        f"[bold]STEP 3 of 5:[/bold] Library Chemistry\n\n"
+        f"[bold]STEP 2 of 4:[/bold] Library Chemistry\n\n"
         f"Detected: [bold]{detected.chemistry}[/bold]\n"
         f"[dim]{detected.preset_reason}[/dim]\n\n"
         f"Select library chemistry:",
-        title="STEP 3: Library Chemistry",
+        title="STEP 2: Library Chemistry",
         border_style="cyan",
-        padding=(1, 2)
+        padding=(1, 2),
+        box=box.SQUARE
     ))
 
     console.print("\nOptions:")
@@ -465,16 +659,17 @@ def interactive_setup_from_detection(detected: "DetectedInput") -> dict:
     config["chemistry"] = chem_map[chem_choice]
     console.print(f"  Selected: {config['chemistry']}\n")
 
-    # STEP 4: Barcoding
+    # STEP 3: Barcoding
     console.print()
     console.print(Panel(
-        f"[bold]STEP 4 of 5:[/bold] Sample Multiplexing (Barcoding)\n\n"
+        f"[bold]STEP 3 of 4:[/bold] Sample Multiplexing (Barcoding)\n\n"
         f"Detected: [bold]{'Barcoded (multiplexed)' if detected.barcoded else 'Not barcoded (single samples)'}[/bold]\n"
         f"[dim]{'Barcode folders detected' if detected.barcoded else 'No barcode folders found'}[/dim]\n\n"
         f"Is your data barcoded (multiplexed with ONT barcodes)?",
-        title="STEP 4: Barcoding",
+        title="STEP 3: Barcoding",
         border_style="cyan",
-        padding=(1, 2)
+        padding=(1, 2),
+        box=box.SQUARE
     ))
 
     console.print("\nOptions:")
@@ -492,18 +687,19 @@ def interactive_setup_from_detection(detected: "DetectedInput") -> dict:
     config["barcoded"] = barcode_choice == "1"
     console.print(f"  Selected: {'Barcoded' if config['barcoded'] else 'Not barcoded'}\n")
 
-    # STEP 5: References & Samplesheet
+    # STEP 4: References & Samplesheet
     console.print()
     console.print(Panel(
-        f"[bold]STEP 5 of 5:[/bold] References & Samplesheet\n\n"
+        f"[bold]STEP 4 of 4:[/bold] References & Samplesheet\n\n"
         f"Current status:\n"
         f"  Samplesheet: {'Found' if detected.has_samplesheet else 'Missing'}\n"
         f"  Genome:      {'Found' if detected.has_references else 'Missing'}\n"
         f"  Annotation:  {'Found' if detected.annotation_path else 'Missing'}\n\n"
         f"Select action:",
-        title="STEP 5: References & Samplesheet",
+        title="STEP 4: References & Samplesheet",
         border_style="cyan",
-        padding=(1, 2)
+        padding=(1, 2),
+        box=box.SQUARE
     ))
 
     console.print("\nOptions:")
@@ -521,11 +717,17 @@ def interactive_setup_from_detection(detected: "DetectedInput") -> dict:
     )
 
     if ref_choice == 2:
-        from .ref_manager import show_references, download_reference
+        from .ref_manager import show_references, download_reference, load_ref_index
         show_references()
         ref_name = Prompt.ask("Enter reference name (e.g., hg38, ecoli, pf3d7)")
-        if ref_name:
-            download_reference(ref_name)
+        if ref_name and download_reference(ref_name):
+            index = load_ref_index()
+            if ref_name in index:
+                ref = index[ref_name]
+                ref_dir = detected.path / "ref" / ref_name if (detected.path / "ref" / ref_name).exists() else Path.home() / "pranomics2_data" / "ref" / ref_name
+                config["genome_fa"] = str(ref_dir / ref.genome_path)
+                config["annotation_gtf"] = str(ref_dir / ref.annotation_path)
+                console.print(f"[green]Config updated with {ref_name} paths[/green]")
     elif ref_choice == 3:
         from .samplesheet import create_samplesheet_wizard
         create_samplesheet_wizard()
@@ -535,16 +737,31 @@ def interactive_setup_from_detection(detected: "DetectedInput") -> dict:
 
     # SUMMARY
     console.print()
+    summary_lines = [
+        f"  Pipeline:     {PRESETS[config['preset']]['name']}",
+        f"  Chemistry:    {config['chemistry']}",
+        f"  Barcoded:     {'Yes' if config['barcoded'] else 'No'}",
+        f"  Watch dir:    {detected.path}",
+    ]
+
+    # Show custom tools if custom pipeline
+    if config["preset"] == "custom" and "tools" in config:
+        console.print()
+        console.print("[bold]Custom Pipeline Stages & Tools:[/bold]")
+        for stage, tool in config["tools"].items():
+            if tool:
+                console.print(f"  {stage.upper()}: {tool}")
+            else:
+                console.print(f"  {stage.upper()}: [dim]Disabled[/dim]")
+
+    console.print()
     console.print(Panel(
-        f"[bold]CONFIGURATION SUMMARY[/bold]\n\n"
-        f"  Pipeline:     {PRESETS[config['preset']]['name']}\n"
-        f"  Chemistry:    {config['chemistry']}\n"
-        f"  Barcoded:     {'Yes' if config['barcoded'] else 'No'}\n"
-        f"  Watch dir:    {detected.path}\n\n"
+        f"[bold]CONFIGURATION SUMMARY[/bold]\n\n" + "\n".join(summary_lines) + "\n\n"
         f"Proceed with environment setup and analysis?",
         title="CONFIGURATION SUMMARY",
         border_style="green",
-        padding=(1, 2)
+        padding=(1, 2),
+        box=box.SQUARE
     ))
 
     if Confirm.ask("Build environments and start analysis?", default=True):

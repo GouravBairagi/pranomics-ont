@@ -54,8 +54,8 @@ BUILTIN_REFERENCES = {
         species="Plasmodium falciparum 3D7",
         genome_path="genome.fa",
         annotation_path="annotation.gtf",
-        source="PlasmoDB",
-        version="v68",
+        source="NCBI RefSeq",
+        version="ASM276v1",
         description="Malaria parasite 3D7 strain",
     ),
     "ecoli": ReferenceGenome(
@@ -88,8 +88,8 @@ DOWNLOAD_URLS = {
         "annotation": "https://ftp.ebi.ac.uk/pub/databases/gencode/Gencode_mouse/release_M34/gencode.vM34.annotation.gtf.gz",
     },
     "pf3d7": {
-        "genome": "https://plasmodb.org/common/downloads/Current_Release/Pfalciparum3D7/fasta/data/PlasmoDB-68_Pfalciparum3D7_Genome.fasta",
-        "annotation": "https://plasmodb.org/common/downloads/Current_Release/Pfalciparum3D7/gff/data/PlasmoDB-68_Pfalciparum3D7.gff",
+        "genome": "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCF/000/002/765/GCF_000002765.3_ASM276v1/GCF_000002765.3_ASM276v1_genomic.fna.gz",
+        "annotation": "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCF/000/002/765/GCF_000002765.3_ASM276v1/GCF_000002765.3_ASM276v1_genomic.gff.gz",
     },
     "ecoli": {
         "genome": "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCF/000/005/845/GCF_000005845.2_ASM584v2/GCF_000005845.2_ASM584v2_genomic.fna.gz",

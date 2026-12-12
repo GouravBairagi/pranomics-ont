@@ -1,0 +1,87 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+*.egg-info/
+dist/
+build/
+
+# Virtual environments
+.venv/
+venv/
+ENV/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Project specific
+*.fastq.gz
+*.bam
+*.bam.bai
+*.pod5
+*.pod5.bak
+*.log
+*.db
+*.db-journal
+state.db*
+*.summary
+nanoplot/
+*.html
+
+# Config (local overrides)
+pipeline_config.yaml
+.pipeline_config.yaml
+
+# Test artifacts
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Distribution
+*.whl
+*.tar.gz
+
+# Temp files
+*.zip
+zitVY3vU
+zivxCOZJ
+zizCvY1R
+pranomics2-code.zip
+pranomics2-source.zip
+pranomics2-tool.zip
+
+# Data directories
+data/
+output/
+ref/
+logs/
+metadata/
+DEG/
+counts/
+reference/
+report/
+watch/
+demo_run/
+metadata/
+pranomics_ont-0.1.0/
+
+# Reference genomes (downloaded)
+*.fa
+*.fa.gz
+*.fa.fai
+*.gff
+*.gff.gz
+*.gtf
+*.gtf.gz
+
+# R scripts
+*.Rout

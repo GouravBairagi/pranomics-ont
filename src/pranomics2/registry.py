@@ -137,7 +137,7 @@ STAGE_TOOLS: dict[str, dict[str, ToolSpec]] = {
         "deseq2": ToolSpec(
             name="deseq2",
             conda_channels=("bioconda", "conda-forge"),
-            conda_packages=("bioconductor-deseq2", "r-apeglm"),
+            conda_packages=("bioconductor-deseq2", "bioconductor-apeglm"),
             binary_check=None,
             is_r_script=True,
             description="Differential gene expression with DESeq2 + apeglm",
@@ -179,7 +179,7 @@ STAGE_TOOLS: dict[str, dict[str, ToolSpec]] = {
         "clusterprofiler": ToolSpec(
             name="clusterprofiler",
             conda_channels=("bioconda", "conda-forge"),
-            conda_packages=("bioconductor-clusterprofiler", "bioconductor-org.hs.eg.db", "r-fgsea"),
+            conda_packages=("bioconductor-clusterprofiler", "bioconductor-org.hs.eg.db", "bioconductor-fgsea"),
             binary_check=None,
             is_r_script=True,
             description="Functional enrichment with clusterProfiler + fgsea",

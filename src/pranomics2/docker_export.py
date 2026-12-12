@@ -3,9 +3,9 @@ from __future__ import annotations
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
-from string import Template
 from typing import Optional
 
+from jinja2 import Environment, BaseLoader
 from rich.console import Console
 from rich.prompt import Confirm, Prompt
 from rich.panel import Panel
@@ -77,7 +77,7 @@ RUN micromamba create -n {{stage}} -c bioconda -c conda-forge {{tools}} -y && \\
 {% if include_references %}
 # Copy reference genomes
 COPY --chown={{user}}:{{user}} ref/ {{workdir}}/ref/
-ENV PRAANOMICS2_REF_DIR={{workdir}}/ref
+ENV PRANOMICS2_REF_DIR={{workdir}}/ref
 {% endif %}
 
 USER {{user}}
@@ -102,7 +102,7 @@ From: {{output_name}}:{{tag}}
 %environment
     export MAMBA_ROOT_PREFIX=/opt/conda
     export PATH=/opt/conda/bin:$PATH
-    export PRAANOMICS2_BASE_DIR=/workspace/pranomics2_data
+    export PRANOMICS2_BASE_DIR=/workspace/pranomics2_data
 
 %runscript
     exec "{{entrypoint}}" "$@"
@@ -115,9 +115,10 @@ From: {{output_name}}:{{tag}}
 
 
 def generate_dockerfile(config: DockerConfig, version: str, conda_envs: dict[str, str] = None) -> str:
-    """Generate Dockerfile from config."""
-    t = Template(DOCKERFILE_TEMPLATE)
-    return t.safe_substitute(
+    """Generate Dockerfile from config using Jinja2."""
+    env = Environment(loader=BaseLoader())
+    template = env.from_string(DOCKERFILE_TEMPLATE)
+    return template.render(
         base_image=config.base_image,
         python_version=config.python_version,
         micromamba_version=config.micromamba_version,
@@ -136,9 +137,10 @@ def generate_dockerfile(config: DockerConfig, version: str, conda_envs: dict[str
 
 
 def generate_singularity_def(config: DockerConfig, version: str) -> str:
-    """Generate Singularity definition file."""
-    t = Template(SINGULARITY_TEMPLATE)
-    return t.safe_substitute(
+    """Generate Singularity definition file using Jinja2."""
+    env = Environment(loader=BaseLoader())
+    template = env.from_string(SINGULARITY_TEMPLATE)
+    return template.render(
         output_name=config.output_name,
         tag=config.tag,
         entrypoint=config.entrypoint,
